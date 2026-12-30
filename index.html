@@ -19,7 +19,7 @@
         <span>RACK<span class="amp">&</span>RUN</span>
       </a>
       <div class="top-meta"><span class="live-dot"></span><span>ARCADE TABLE</span><span class="meta-divider"></span><span>01 / 01</span></div>
-      <button class="icon-button" id="soundToggle" aria-label="Toggle sound" title="Sound on">
+      <button class="icon-button" id="soundToggle" aria-label="Toggle sound" aria-pressed="true" title="Sound on">
         <svg id="soundIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a9 9 0 0 1 0 11"/></svg>
       </button>
     </header>
@@ -44,7 +44,7 @@
       <div class="table-topline"><span><span class="table-led"></span> LIVE TABLE</span><span class="topline-right"><span id="phaseText">THE SNAKE IS HUNTING</span><span class="round-pill">RACK 20</span></span></div>
       <div class="canvas-wrap">
         <canvas id="gameCanvas" aria-label="Pool table game. Drag backward from the white ball to shoot, or use reposition." role="img"></canvas>
-        <div class="canvas-toast" id="canvasToast"><span class="toast-icon">↗</span><span id="toastText">DRAG BACK FROM THE CUE BALL TO SHOOT</span></div>
+        <div class="canvas-toast" id="canvasToast" role="status" aria-live="polite"><span class="toast-icon">↗</span><span id="toastText">DRAG BACK FROM THE CUE BALL TO SHOOT</span></div>
         <div class="overlay" id="endOverlay" hidden>
           <div class="overlay-card"><span class="overlay-kicker" id="overlayKicker">TABLE CLEARED</span><h2 id="overlayTitle">NICE BREAK.</h2><p id="overlayCopy">You sent the whole rack packing.</p><button class="primary-button" id="playAgain">PLAY AGAIN <span>↗</span></button></div>
         </div>
@@ -53,9 +53,9 @@
     </section>
 
     <section class="control-row">
-      <div class="instruction"><span class="instruction-icon">⌁</span><div><strong id="instructionTitle">PULL BACK & RELEASE</strong><small id="instructionCopy">Aim with your finger. The snake won't wait.</small></div></div>
+      <div class="instruction"><span class="instruction-icon">⌁</span><div><strong id="instructionTitle">PULL BACK & RELEASE</strong><small id="instructionCopy">Aim and shoot — even while the snake is holding the cue ball.</small></div></div>
       <div class="controls">
-        <button class="secondary-button" id="placeButton"><span class="crosshair">⌖</span> REPOSITION</button>
+        <button class="secondary-button" id="placeButton" aria-pressed="false"><span class="crosshair">⌖</span> REPOSITION</button>
         <button class="reset-button" id="resetButton" aria-label="Restart game" title="Restart game"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/></svg></button>
       </div>
     </section>
