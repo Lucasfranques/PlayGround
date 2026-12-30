@@ -8,7 +8,8 @@
   const $ = id => document.getElementById(id);
   const colors = ['#e9b84c','#4882c5','#d7514e','#7956a6','#e89143','#3b9c84','#bb4b73','#596b9c','#debd65','#398b6c','#bd704f','#547cbb','#ba5354','#88724b','#8170b5','#d29a51','#4a9999','#a9517e','#92975b','#dc7659'];
   let balls = [], cue, linked = true, lives = 3, sunk = 0, mode = 'shoot', dragging = false, pointer = null;
-  let time = 0, last = 0, sinceHud = 0, state = 'playing', catchCooldown = 0, toastTimer = 4, shotCount = 0;
+  let time = 0, last = 0, sinceHud = 0, state = 'playing', toastTimer = 4, shotCount = 0;
+  let captured = false, captureGrace = 0, captureOffset = {x:0,y:0};
   let soundOn = true, audioCtx = null;
   const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
   const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -17,13 +18,13 @@
   window.addEventListener('resize',resize); resize();
   function makeBall(i,x,y){return {x,y,vx:0,vy:0,r:13.5,color:colors[i%colors.length],n:i+1,shine:Math.random()*6.28,alive:true}}
   function reset(){
-    balls=[]; linked=true; lives=3; sunk=0; mode='shoot'; dragging=false; pointer=null; time=0; state='playing'; catchCooldown=0; shotCount=0;
+    balls=[]; linked=true; lives=3; sunk=0; mode='shoot'; dragging=false; pointer=null; time=0; state='playing'; shotCount=0; captured=false; captureGrace=0; captureOffset={x:0,y:0};
     for(let i=0;i<20;i++){let x=250+i*31.7, y=300+Math.sin(i*.65)*23; balls.push(makeBall(i,x,y))}
     cue={x:780,y:420,vx:0,vy:0,r:14}; $('endOverlay').hidden=true; $('placeButton').classList.remove('active'); setModeLabel(); updateHud(true);
     toast('DRAG BACK FROM THE CUE BALL TO SHOOT',4);
   }
   function toast(text,duration=2.8){$('toastText').textContent=text;toastTimer=duration;const el=$('canvasToast');el.style.opacity='1'}
-  function setModeLabel(){if(mode==='place'){$('placeButton').classList.add('active');$('instructionTitle').textContent='PLACE YOUR CUE BALL';$('instructionCopy').textContent='Tap a safe spot. The snake keeps moving.'}else{$('placeButton').classList.remove('active');$('instructionTitle').textContent='PULL BACK & RELEASE';$('instructionCopy').textContent='Aim with your finger. The snake won’t wait.'}}
+  function setModeLabel(){if(mode==='place'){$('placeButton').classList.add('active');$('instructionTitle').textContent='PLACE YOUR CUE BALL';$('instructionCopy').textContent='Tap a safe spot. The snake keeps moving.'}else{$('placeButton').classList.remove('active');$('instructionTitle').textContent='PULL BACK & RELEASE';$('instructionCopy').textContent='Aim and shoot — even while the snake is holding the cue ball.'}}
   function updateHud(force=false){if(!force&&sinceHud<.12)return;sinceHud=0;$('sunkCount').innerHTML=String(sunk).padStart(2,'0')+'<span> / 20</span>';$('chainStatus').innerHTML='<b class="status-dot '+(linked?'':'broken')+'"></b> '+(linked?'LINKED':'BROKEN');$('phaseText').textContent=state==='playing'?(linked?'THE SNAKE IS HUNTING':'CLEAR THE TABLE'):(state==='win'?'TABLE CLEARED':'ROUND OVER');$('lives').innerHTML=[0,1,2].map(i=>'<i class="'+(i>=lives?'lost':'')+'"></i>').join('');let m=Math.floor(time/60),s=Math.floor(time%60);$('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
   function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
   function nearestBall(p){let best=null,bd=Infinity;for(const b of balls)if(b.alive){let d=dist(b,p);if(d<bd){bd=d;best=b}}return best}
@@ -33,30 +34,46 @@
   });
   canvas.addEventListener('pointermove',e=>{if(!dragging||!pointer)return;e.preventDefault();pointer=point(e);if(mode==='place'){cue.x=clamp(pointer.x,bounds.l+28,bounds.r-28);cue.y=clamp(pointer.y,bounds.t+28,bounds.b-28);cue.vx=cue.vy=0}});
   canvas.addEventListener('pointerup',e=>{if(!dragging)return;const p=point(e);dragging=false;if(mode==='place'){if(isCrowded(cue)){toast('TOO CLOSE — TRY ANOTHER SPOT',1.7)}else{mode='shoot';setModeLabel();toast('CUE BALL PLACED — TAKE YOUR SHOT',2)}return}
-    const dx=cue.x-p.x,dy=cue.y-p.y,len=Math.hypot(dx,dy);if(len<12){toast('PULL BACK TO BUILD YOUR SHOT',1.5);return}const power=Math.min(len,150)*5.5;cue.vx+=dx/len*power;cue.vy+=dy/len*power;shotCount++;sound('shot');toast(power>590?'FULL POWER — SEND IT':'NICE — WATCH THE CHAIN',1.6);
+    const dx=cue.x-p.x,dy=cue.y-p.y,len=Math.hypot(dx,dy);if(len<12){toast('PULL BACK TO BUILD YOUR SHOT',1.5);return}const power=Math.min(len,150)*5.5;cue.vx+=dx/len*power;cue.vy+=dy/len*power;shotCount++;if(captured){captured=false;captureGrace=1.1;const head=balls[balls.length-1];let nx=dx/len,ny=dy/len;cue.x+=nx*(cue.r+head.r+8);cue.y+=ny*(cue.r+head.r+8);captureOffset={x:0,y:0}}sound('shot');toast(power>590?'FULL POWER — SEND IT':'NICE — WATCH THE CHAIN',1.6);
   });
   canvas.addEventListener('pointercancel',()=>{dragging=false;pointer=null});
   function isCrowded(c){return balls.some(b=>b.alive&&dist(b,c)<b.r+c.r+8)}
+  function respawnCue(){
+    let best={x:780,y:420},bestClearance=-1;
+    for(let y=bounds.t+cue.r+24;y<=bounds.b-cue.r-24;y+=32)for(let x=bounds.l+cue.r+24;x<=bounds.r-cue.r-24;x+=32){
+      const spot={x,y};let clearance=Infinity;
+      for(const b of balls)if(b.alive)clearance=Math.min(clearance,dist(spot,b));
+      for(const [px,py] of pockets)clearance=Math.min(clearance,Math.hypot(x-px,y-py));
+      if(clearance>bestClearance){best=spot;bestClearance=clearance}
+    }
+    cue.x=best.x;cue.y=best.y;cue.vx=cue.vy=0;captured=false;captureGrace=1.5;captureOffset={x:0,y:0};
+  }
   $('placeButton').addEventListener('click',()=>{if(state!=='playing')return;mode=mode==='place'?'shoot':'place';setModeLabel();if(mode==='place')toast('TAP OR DRAG TO PLACE YOUR CUE BALL',3)});
   $('resetButton').addEventListener('click',reset);$('playAgain').addEventListener('click',reset);
   $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').classList.toggle('muted',!soundOn);$('soundToggle').title=soundOn?'Sound on':'Sound off';$('soundIcon').style.opacity=soundOn?'1':'.45'});
   function sound(type){if(!soundOn)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();let osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.connect(gain);gain.connect(audioCtx.destination);osc.type=type==='shot'?'triangle':'sine';osc.frequency.setValueAtTime(type==='shot'?190:430,audioCtx.currentTime);osc.frequency.exponentialRampToValueAtTime(type==='shot'?70:180,audioCtx.currentTime+.09);gain.gain.setValueAtTime(.035,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.1);osc.start();osc.stop(audioCtx.currentTime+.11)}catch(_){}}
   function breakChain(hit){if(!linked)return;linked=false;sound('break');for(const b of balls)if(b.alive){let dx=b.x-hit.x,dy=b.y-hit.y,d=Math.hypot(dx,dy)||1;let force=rand(110,260);b.vx+=dx/d*force+rand(-90,90);b.vy+=dy/d*force+rand(-90,90)}toast('CHAIN BROKEN — POCKET ALL 20',3.3)}
-  function endGame(win){state=win?'win':'lose';$('overlayKicker').textContent=win?'TABLE CLEARED':'SNAKE CAUGHT YOU';$('overlayTitle').textContent=win?'NICE BREAK.':'ONE MORE RUN?';$('overlayCopy').textContent=win?`Twenty balls down in ${$('timer').textContent}. Rack and run.`:`You sank ${sunk} of 20 balls in ${$('timer').textContent}. The table is hungry.`;$('endOverlay').hidden=false;updateHud(true)}
+  function endGame(win){state=win?'win':'lose';$('overlayKicker').textContent=win?'TABLE CLEARED':'OUT OF LIVES';$('overlayTitle').textContent=win?'NICE BREAK.':'ONE MORE RUN?';$('overlayCopy').textContent=win?`Twenty balls down in ${$('timer').textContent}. Rack and run.`:`You sank ${sunk} of 20 balls in ${$('timer').textContent}. The cue ball found a pocket.`;$('endOverlay').hidden=false;updateHud(true)}
   function update(dt){
-    if(state!=='playing')return;time+=dt;sinceHud+=dt;catchCooldown=Math.max(0,catchCooldown-dt);if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('canvasToast').style.opacity='0'}
+    if(state!=='playing')return;time+=dt;sinceHud+=dt;captureGrace=Math.max(0,captureGrace-dt);if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('canvasToast').style.opacity='0'}
     if(linked){
-      const head=balls[balls.length-1], target={x:cue.x,y:cue.y};
-      let tx=target.x-head.x,ty=target.y-head.y,td=Math.hypot(tx,ty)||1;
-      let wobble=Math.sin(time*2.7)*.32;let nx=tx/td*Math.cos(wobble)-ty/td*Math.sin(wobble),ny=tx/td*Math.sin(wobble)+ty/td*Math.cos(wobble);
-      head.x+=nx*62*dt;head.y+=ny*62*dt;
-      head.x=clamp(head.x,bounds.l+28,bounds.r-28);head.y=clamp(head.y,bounds.t+28,bounds.b-28);
+      const head=balls[balls.length-1];
+      if(captured){head.x=cue.x-captureOffset.x;head.y=cue.y-captureOffset.y}
+      else{
+        let tx=cue.x-head.x,ty=cue.y-head.y,td=Math.hypot(tx,ty)||1;
+        let wobble=Math.sin(time*2.7)*.32;let nx=tx/td*Math.cos(wobble)-ty/td*Math.sin(wobble),ny=tx/td*Math.sin(wobble)+ty/td*Math.cos(wobble);
+        head.x+=nx*62*dt;head.y+=ny*62*dt;
+        head.x=clamp(head.x,bounds.l+28,bounds.r-28);head.y=clamp(head.y,bounds.t+28,bounds.b-28);
+      }
       for(let i=balls.length-2;i>=0;i--){const a=balls[i+1],b=balls[i],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,sep=31.7;b.x=a.x+dx/d*sep;b.y=a.y+dy/d*sep}
-      // A shot through any link snaps the whole chain apart.
-      for(const b of balls){if(dist(b,cue)<b.r+cue.r-1 && Math.hypot(cue.vx,cue.vy)>60){breakChain(cue);let dx=cue.x-b.x,dy=cue.y-b.y,d=Math.hypot(dx,dy)||1;cue.vx+=dx/d*170;cue.vy+=dy/d*170;b.vx-=dx/d*130;b.vy-=dy/d*130;break}}
-      if(catchCooldown<=0&&dist(head,cue)<head.r+cue.r+3){lives--;catchCooldown=2.15;let dx=cue.x-head.x,dy=cue.y-head.y,d=Math.hypot(dx,dy)||1;cue.vx+=dx/d*300;cue.vy+=dy/d*300;toast(lives?'CAUGHT! GET SOME SPACE':'LAST LIFE — DON’T GET CORNERED',1.8);sound('break');if(lives<=0)endGame(false)}
+      // The head holds the cue ball; a released shot gets a short escape window.
+      if(!captured&&captureGrace<=0&&dist(head,cue)<head.r+cue.r+3){let dx=cue.x-head.x,dy=cue.y-head.y,d=Math.hypot(dx,dy)||1;captureOffset={x:dx/d*(head.r+cue.r-2),y:dy/d*(head.r+cue.r-2)};captured=true;cue.vx=cue.vy=0;toast('CAUGHT — PULL BACK AND SHOOT TO ESCAPE',2.4);sound('break')}
+      // A shot through a link breaks the chain, except during the brief escape window.
+      if(captureGrace<=0)for(const b of balls){if(dist(b,cue)<b.r+cue.r-1 && Math.hypot(cue.vx,cue.vy)>60){breakChain(cue);let dx=cue.x-b.x,dy=cue.y-b.y,d=Math.hypot(dx,dy)||1;cue.vx+=dx/d*170;cue.vy+=dy/d*170;b.vx-=dx/d*130;b.vy-=dy/d*130;break}}
     }
-    const damping=Math.pow(.986,dt*60);cue.vx*=damping;cue.vy*=damping;cue.x+=cue.vx*dt;cue.y+=cue.vy*dt;
+    const damping=Math.pow(.986,dt*60);
+    if(!captured){cue.vx*=damping;cue.vy*=damping;cue.x+=cue.vx*dt;cue.y+=cue.vy*dt}
+    for(const [px,py] of pockets){if(Math.hypot(cue.x-px,cue.y-py)<29){lives--;sound('pocket');captured=false;if(lives<=0){endGame(false);return}respawnCue();toast('CUE BALL POCKETED — LIFE LOST',2.1);break}}
     if(cue.x<bounds.l+cue.r){cue.x=bounds.l+cue.r;cue.vx=Math.abs(cue.vx)*.82}if(cue.x>bounds.r-cue.r){cue.x=bounds.r-cue.r;cue.vx=-Math.abs(cue.vx)*.82}if(cue.y<bounds.t+cue.r){cue.y=bounds.t+cue.r;cue.vy=Math.abs(cue.vy)*.82}if(cue.y>bounds.b-cue.r){cue.y=bounds.b-cue.r;cue.vy=-Math.abs(cue.vy)*.82}
     if(!linked){
       for(let i=0;i<balls.length;i++){const b=balls[i];if(!b.alive)continue;b.vx*=damping;b.vy*=damping;b.x+=b.vx*dt;b.y+=b.vy*dt;
@@ -115,6 +132,7 @@
       if(mode==='place'){ctx.save();ctx.strokeStyle='#e6ffae';ctx.globalAlpha=.55;ctx.setLineDash([4,5]);ctx.beginPath();ctx.arc(cue.x,cue.y,22,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore()}
       // A little motion streak sells a fast white ball.
       const speed=Math.hypot(cue.vx,cue.vy);if(speed>85){ctx.save();ctx.strokeStyle='#fff5dbaa';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cue.x-cue.vx/speed*27,cue.y-cue.vy/speed*27);ctx.lineTo(cue.x-cue.vx/speed*13,cue.y-cue.vy/speed*13);ctx.stroke();ctx.restore()}
+      if(captured){ctx.save();ctx.strokeStyle='#d6fa84';ctx.fillStyle='#edffbd';ctx.shadowColor='#c8f05c';ctx.shadowBlur=12;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cue.x,cue.y,cue.r+7,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ctx.font='9px "DM Mono", monospace';ctx.textAlign='center';ctx.fillText('HELD — SHOOT',cue.x,cue.y-27);ctx.restore()}
       drawBall(cue,true);
     }
     if(mode==='place'){ctx.save();ctx.fillStyle='#edffbd';ctx.font='9px "DM Mono", monospace';ctx.textAlign='center';ctx.fillText('PLACE CUE',cue.x,cue.y-29);ctx.restore()}
