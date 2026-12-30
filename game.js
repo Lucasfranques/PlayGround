@@ -20,12 +20,12 @@
   function reset(){
     balls=[]; linked=true; lives=3; sunk=0; mode='shoot'; dragging=false; pointer=null; time=0; state='playing'; shotCount=0; captured=false; capturedIndex=-1; captureGrace=0; captureOffset={x:0,y:0}; holdAngle=0;
     for(let i=0;i<20;i++){let x=250+i*31.7, y=300+Math.sin(i*.65)*23; balls.push(makeBall(i,x,y))}
-    cue={x:780,y:420,vx:0,vy:0,r:14}; $('endOverlay').hidden=true; $('placeButton').classList.remove('active'); setModeLabel(); updateHud(true);
+    cue={x:780,y:420,vx:0,vy:0,r:14}; $('endOverlay').hidden=true; setModeLabel(); updateHud(true);
     toast('DRAG BACK FROM THE CUE BALL TO SHOOT',4);
   }
   function toast(text,duration=2.8){$('toastText').textContent=text;toastTimer=duration;const el=$('canvasToast');el.style.opacity='1'}
-  function setModeLabel(){if(mode==='place'){$('placeButton').classList.add('active');$('instructionTitle').textContent='PLACE YOUR CUE BALL';$('instructionCopy').textContent='Tap a safe spot. The snake keeps moving.'}else{$('placeButton').classList.remove('active');$('instructionTitle').textContent='PULL BACK & RELEASE';$('instructionCopy').textContent='Aim and shoot — even while the snake is holding the cue ball.'}}
-  function updateHud(force=false){if(!force&&sinceHud<.12)return;sinceHud=0;$('sunkCount').innerHTML=String(sunk).padStart(2,'0')+'<span> / 20</span>';$('chainStatus').innerHTML='<b class="status-dot '+(linked?'':'broken')+'"></b> '+(linked?'LINKED':'BROKEN');$('phaseText').textContent=state==='playing'?(linked?'THE SNAKE IS HUNTING':'CLEAR THE TABLE'):(state==='win'?'TABLE CLEARED':'ROUND OVER');$('lives').innerHTML=[0,1,2].map(i=>'<i class="'+(i>=lives?'lost':'')+'"></i>').join('');let m=Math.floor(time/60),s=Math.floor(time%60);$('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+  function setModeLabel(){const placing=mode==='place';$('placeButton').classList.toggle('active',placing);$('placeButton').setAttribute('aria-pressed',String(placing));if(placing){$('instructionTitle').textContent='PLACE YOUR CUE BALL';$('instructionCopy').textContent='Tap a safe spot. The snake keeps moving.'}else{$('instructionTitle').textContent='PULL BACK & RELEASE';$('instructionCopy').textContent='Aim and shoot — even while the snake is holding the cue ball.'}}
+  function updateHud(force=false){if(!force&&sinceHud<.12)return;sinceHud=0;$('sunkCount').innerHTML=String(sunk).padStart(2,'0')+'<span> / 20</span>';$('chainStatus').innerHTML='<b class="status-dot '+(linked?'':'broken')+'"></b> '+(linked?'LINKED':'BROKEN');$('phaseText').textContent=state==='playing'?(captured?'BALL HELD — SHOOT':linked?'THE SNAKE IS HUNTING':'CLEAR THE TABLE'):(state==='win'?'TABLE CLEARED':'ROUND OVER');$('lives').innerHTML=[0,1,2].map(i=>'<i class="'+(i>=lives?'lost':'')+'"></i>').join('');let m=Math.floor(time/60),s=Math.floor(time%60);$('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
   function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
   function nearestBall(p){let best=null,bd=Infinity;for(const b of balls)if(b.alive){let d=dist(b,p);if(d<bd){bd=d;best=b}}return best}
   function shotReach(){const width=canvas.getBoundingClientRect().width||W;return Math.max(40,36*W/width)}
@@ -51,7 +51,7 @@
   }
   $('placeButton').addEventListener('click',()=>{if(state!=='playing')return;if(captured){toast('HELD — SHOOT TO ESCAPE BEFORE REPOSITIONING',2);return}mode=mode==='place'?'shoot':'place';setModeLabel();if(mode==='place')toast('TAP OR DRAG TO PLACE YOUR CUE BALL',3)});
   $('resetButton').addEventListener('click',reset);$('playAgain').addEventListener('click',reset);
-  $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').classList.toggle('muted',!soundOn);$('soundToggle').title=soundOn?'Sound on':'Sound off';$('soundIcon').style.opacity=soundOn?'1':'.45'});
+  $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').classList.toggle('muted',!soundOn);$('soundToggle').setAttribute('aria-pressed',String(soundOn));$('soundToggle').title=soundOn?'Sound on':'Sound off';$('soundIcon').style.opacity=soundOn?'1':'.45'});
   function sound(type){if(!soundOn)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();let osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.connect(gain);gain.connect(audioCtx.destination);osc.type=type==='shot'?'triangle':'sine';osc.frequency.setValueAtTime(type==='shot'?190:430,audioCtx.currentTime);osc.frequency.exponentialRampToValueAtTime(type==='shot'?70:180,audioCtx.currentTime+.09);gain.gain.setValueAtTime(.035,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.1);osc.start();osc.stop(audioCtx.currentTime+.11)}catch(_){}}
   function breakChain(hit){if(!linked)return;linked=false;sound('break');for(const b of balls)if(b.alive){let dx=b.x-hit.x,dy=b.y-hit.y,d=Math.hypot(dx,dy)||1;let force=rand(110,260);b.vx+=dx/d*force+rand(-90,90);b.vy+=dy/d*force+rand(-90,90)}toast('CHAIN BROKEN — POCKET ALL 20',3.3)}
   function endGame(win){state=win?'win':'lose';dragging=false;pointer=null;$('overlayKicker').textContent=win?'TABLE CLEARED':'OUT OF LIVES';$('overlayTitle').textContent=win?'NICE BREAK.':'ONE MORE RUN?';$('overlayCopy').textContent=win?`Twenty balls down in ${$('timer').textContent}. Rack and run.`:`You sank ${sunk} of 20 balls in ${$('timer').textContent}. The cue ball found a pocket.`;$('endOverlay').hidden=false;updateHud(true)}
@@ -84,7 +84,7 @@
         // A moving shot striking any segment breaks the chain; slow contact lets the snake grab it.
         if(speed>60){
           for(const b of balls){if(dist(b,cue)<b.r+cue.r-1){breakChain(cue);let dx=cue.x-b.x,dy=cue.y-b.y,d=Math.hypot(dx,dy)||1;cue.vx+=dx/d*170;cue.vy+=dy/d*170;b.vx-=dx/d*130;b.vy-=dy/d*130;break}}
-        }else if(captureGrace<=0){
+        }else if(captureGrace<=0&&mode!=='place'){
           let grab=-1,best=Infinity;
           for(let i=0;i<balls.length;i++){const d=dist(balls[i],cue);if(d<balls[i].r+cue.r+3&&d<best){best=d;grab=i}}
           if(grab>=0){const b=balls[grab],dx=cue.x-b.x,dy=cue.y-b.y,d=Math.hypot(dx,dy)||1,sep=b.r+cue.r-2;capturedIndex=grab;captureOffset={x:dx/d*sep,y:dy/d*sep};captured=true;cue.vx=cue.vy=0;holdAngle=Math.atan2((head.y-300)/150,(head.x-500)/230)||0;if(mode==='place'){mode='shoot';dragging=false;pointer=null;setModeLabel()}toast('CAUGHT — PULL BACK AND SHOOT TO ESCAPE',2.4);sound('break')}
