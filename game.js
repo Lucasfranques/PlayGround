@@ -28,9 +28,10 @@
   function updateHud(force=false){if(!force&&sinceHud<.12)return;sinceHud=0;$('sunkCount').innerHTML=String(sunk).padStart(2,'0')+'<span> / 20</span>';$('chainStatus').innerHTML='<b class="status-dot '+(linked?'':'broken')+'"></b> '+(linked?'LINKED':'BROKEN');$('phaseText').textContent=state==='playing'?(linked?'THE SNAKE IS HUNTING':'CLEAR THE TABLE'):(state==='win'?'TABLE CLEARED':'ROUND OVER');$('lives').innerHTML=[0,1,2].map(i=>'<i class="'+(i>=lives?'lost':'')+'"></i>').join('');let m=Math.floor(time/60),s=Math.floor(time%60);$('timer').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
   function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
   function nearestBall(p){let best=null,bd=Infinity;for(const b of balls)if(b.alive){let d=dist(b,p);if(d<bd){bd=d;best=b}}return best}
+  function shotReach(){const width=canvas.getBoundingClientRect().width||W;return Math.max(40,36*W/width)}
   canvas.addEventListener('pointerdown',e=>{if(state!=='playing')return;e.preventDefault();canvas.setPointerCapture(e.pointerId);pointer=point(e);dragging=true;
     if(mode==='place'){cue.x=clamp(pointer.x,bounds.l+28,bounds.r-28);cue.y=clamp(pointer.y,bounds.t+28,bounds.b-28);cue.vx=cue.vy=0;return}
-    if(dist(pointer,cue)>36){dragging=false;pointer=null;toast('TOUCH THE WHITE BALL TO AIM',1.8)}
+    if(dist(pointer,cue)>shotReach()){dragging=false;pointer=null;toast('TOUCH THE WHITE BALL TO AIM',1.8)}
   });
   canvas.addEventListener('pointermove',e=>{if(!dragging||!pointer)return;e.preventDefault();pointer=point(e);if(mode==='place'){cue.x=clamp(pointer.x,bounds.l+28,bounds.r-28);cue.y=clamp(pointer.y,bounds.t+28,bounds.b-28);cue.vx=cue.vy=0}});
   canvas.addEventListener('pointerup',e=>{if(!dragging)return;const p=point(e);dragging=false;if(mode==='place'){if(isCrowded(cue)){toast('TOO CLOSE — TRY ANOTHER SPOT',1.7)}else{mode='shoot';setModeLabel();toast('CUE BALL PLACED — TAKE YOUR SHOT',2)}return}
@@ -46,14 +47,14 @@
       for(const [px,py] of pockets)clearance=Math.min(clearance,Math.hypot(x-px,y-py));
       if(clearance>bestClearance){best=spot;bestClearance=clearance}
     }
-    cue.x=best.x;cue.y=best.y;cue.vx=cue.vy=0;captured=false;captureGrace=1.5;captureOffset={x:0,y:0};
+    cue.x=best.x;cue.y=best.y;cue.vx=cue.vy=0;captured=false;captureGrace=1.5;captureOffset={x:0,y:0};dragging=false;pointer=null;
   }
   $('placeButton').addEventListener('click',()=>{if(state!=='playing')return;mode=mode==='place'?'shoot':'place';setModeLabel();if(mode==='place')toast('TAP OR DRAG TO PLACE YOUR CUE BALL',3)});
   $('resetButton').addEventListener('click',reset);$('playAgain').addEventListener('click',reset);
   $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;$('soundToggle').classList.toggle('muted',!soundOn);$('soundToggle').title=soundOn?'Sound on':'Sound off';$('soundIcon').style.opacity=soundOn?'1':'.45'});
   function sound(type){if(!soundOn)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();let osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.connect(gain);gain.connect(audioCtx.destination);osc.type=type==='shot'?'triangle':'sine';osc.frequency.setValueAtTime(type==='shot'?190:430,audioCtx.currentTime);osc.frequency.exponentialRampToValueAtTime(type==='shot'?70:180,audioCtx.currentTime+.09);gain.gain.setValueAtTime(.035,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.1);osc.start();osc.stop(audioCtx.currentTime+.11)}catch(_){}}
   function breakChain(hit){if(!linked)return;linked=false;sound('break');for(const b of balls)if(b.alive){let dx=b.x-hit.x,dy=b.y-hit.y,d=Math.hypot(dx,dy)||1;let force=rand(110,260);b.vx+=dx/d*force+rand(-90,90);b.vy+=dy/d*force+rand(-90,90)}toast('CHAIN BROKEN — POCKET ALL 20',3.3)}
-  function endGame(win){state=win?'win':'lose';$('overlayKicker').textContent=win?'TABLE CLEARED':'OUT OF LIVES';$('overlayTitle').textContent=win?'NICE BREAK.':'ONE MORE RUN?';$('overlayCopy').textContent=win?`Twenty balls down in ${$('timer').textContent}. Rack and run.`:`You sank ${sunk} of 20 balls in ${$('timer').textContent}. The cue ball found a pocket.`;$('endOverlay').hidden=false;updateHud(true)}
+  function endGame(win){state=win?'win':'lose';dragging=false;pointer=null;$('overlayKicker').textContent=win?'TABLE CLEARED':'OUT OF LIVES';$('overlayTitle').textContent=win?'NICE BREAK.':'ONE MORE RUN?';$('overlayCopy').textContent=win?`Twenty balls down in ${$('timer').textContent}. Rack and run.`:`You sank ${sunk} of 20 balls in ${$('timer').textContent}. The cue ball found a pocket.`;$('endOverlay').hidden=false;updateHud(true)}
   function update(dt){
     if(state!=='playing')return;time+=dt;sinceHud+=dt;captureGrace=Math.max(0,captureGrace-dt);if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('canvasToast').style.opacity='0'}
     if(linked){
@@ -68,8 +69,8 @@
       for(let i=balls.length-2;i>=0;i--){const a=balls[i+1],b=balls[i],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,sep=31.7;b.x=a.x+dx/d*sep;b.y=a.y+dy/d*sep}
       // The head holds the cue ball; a released shot gets a short escape window.
       if(!captured&&captureGrace<=0&&dist(head,cue)<head.r+cue.r+3){let dx=cue.x-head.x,dy=cue.y-head.y,d=Math.hypot(dx,dy)||1;captureOffset={x:dx/d*(head.r+cue.r-2),y:dy/d*(head.r+cue.r-2)};captured=true;cue.vx=cue.vy=0;toast('CAUGHT — PULL BACK AND SHOOT TO ESCAPE',2.4);sound('break')}
-      // A shot through a link breaks the chain, except during the brief escape window.
-      if(captureGrace<=0)for(const b of balls){if(dist(b,cue)<b.r+cue.r-1 && Math.hypot(cue.vx,cue.vy)>60){breakChain(cue);let dx=cue.x-b.x,dy=cue.y-b.y,d=Math.hypot(dx,dy)||1;cue.vx+=dx/d*170;cue.vy+=dy/d*170;b.vx-=dx/d*130;b.vy-=dy/d*130;break}}
+      // A shot through any link breaks the chain, including a shot fired while held.
+      for(const b of balls){if(dist(b,cue)<b.r+cue.r-1 && Math.hypot(cue.vx,cue.vy)>60){breakChain(cue);let dx=cue.x-b.x,dy=cue.y-b.y,d=Math.hypot(dx,dy)||1;cue.vx+=dx/d*170;cue.vy+=dy/d*170;b.vx-=dx/d*130;b.vy-=dy/d*130;break}}
     }
     const damping=Math.pow(.986,dt*60);
     if(!captured){cue.vx*=damping;cue.vy*=damping;cue.x+=cue.vx*dt;cue.y+=cue.vy*dt}
@@ -121,7 +122,7 @@
       for(let i=0;i<balls.length-1;i++){const b=balls[i],a=balls[i+1];let dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;ctx.strokeStyle='#e3edc8aa';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x+dx/d*13,b.y+dy/d*13);ctx.lineTo(a.x-dx/d*13,a.y-dy/d*13);ctx.stroke()}
       for(const b of balls)drawBall(b);
       const head=balls[balls.length-1];ctx.save();ctx.fillStyle='#ddff85';ctx.shadowColor='#c8f05c';ctx.shadowBlur=15;ctx.beginPath();ctx.arc(head.x,head.y,3.2,0,Math.PI*2);ctx.fill();ctx.restore();
-      ctx.save();ctx.font='9px "DM Mono", monospace';ctx.fillStyle='#d8ef9a';ctx.globalAlpha=.8;ctx.textAlign='center';ctx.fillText('THE SNAKE',head.x,head.y-24);ctx.restore();
+      if(!captured){ctx.save();ctx.font='9px "DM Mono", monospace';ctx.fillStyle='#d8ef9a';ctx.globalAlpha=.8;ctx.textAlign='center';ctx.fillText('THE SNAKE',head.x,head.y-24);ctx.restore()}
     }else{
       for(const b of balls)if(b.alive)drawBall(b);
       // Last-sunk glints linger on the felt.
