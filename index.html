@@ -33,6 +33,27 @@
       <div class="level-stamp"><span>TABLE</span><strong>01</strong><small>THE GREEN ROOM</small></div>
     </section>
 
+    <section class="style-picker" aria-label="Match style selector">
+      <div class="style-heading"><span class="stat-label">MATCH STYLE</span><span class="style-count">01 / 03</span></div>
+      <div class="style-options" role="radiogroup" aria-label="Choose a match style">
+        <button class="style-option active" id="styleGreen" type="button" role="radio" aria-checked="true" data-style="green-room">
+          <span class="style-index">01</span>
+          <span class="style-copy"><strong>THE GREEN ROOM</strong><small>Classic snake chase</small></span>
+          <span class="style-tag">PLAYING</span>
+        </button>
+        <button class="style-option" id="styleNeon" type="button" role="radio" aria-checked="false" aria-disabled="true" disabled>
+          <span class="style-index">02</span>
+          <span class="style-copy"><strong>NEON COIL</strong><small>Locked — coming soon</small></span>
+          <span class="style-tag">LOCKED</span>
+        </button>
+        <button class="style-option" id="styleMidnight" type="button" role="radio" aria-checked="false" aria-disabled="true" disabled>
+          <span class="style-index">03</span>
+          <span class="style-copy"><strong>MIDNIGHT RACK</strong><small>Locked — coming soon</small></span>
+          <span class="style-tag">LOCKED</span>
+        </button>
+      </div>
+    </section>
+
     <section class="score-strip" aria-label="Game status">
       <div class="score-block"><span class="stat-label">SUNK</span><strong id="sunkCount">00<span> / 20</span></strong></div>
       <div class="score-block chain-block"><span class="stat-label">CHAIN STATUS</span><strong id="chainStatus"><b class="status-dot"></b> LINKED</strong></div>
