@@ -157,7 +157,7 @@
     }else if(rejoinTimer>0){rejoinTimer=0}
     const damping=Math.pow(.986,dt*60);
     if(!captured){cue.vx*=damping;cue.vy*=damping;cue.x+=cue.vx*dt;cue.y+=cue.vy*dt}
-    if(!captured)for(const [px,py] of pockets){if(Math.hypot(cue.x-px,cue.y-py)<pocketCue){lives--;sound('pocket');captured=false;capturedIndex=-1;rejoinTimer=0;if(lives<=0){endGame(false);return}respawnCue();toast('CUE BALL POCKETED — LIFE LOST',2.1);break}}
+    if(!captured)for(const [px,py] of pockets){if(Math.hypot(cue.x-px,cue.y-py)<pocketCue){lives--;sound('pocket');captured=false;capturedIndex=-1;rejoinTimer=0;if(lives<=0){endGame(false);return}respawnCue();updateHud(true);toast('CUE BALL POCKETED — LIFE LOST',2.1);break}}
     if(cue.x<bounds.l+cue.r){cue.x=bounds.l+cue.r;cue.vx=Math.abs(cue.vx)*.82}if(cue.x>bounds.r-cue.r){cue.x=bounds.r-cue.r;cue.vx=-Math.abs(cue.vx)*.82}if(cue.y<bounds.t+cue.r){cue.y=bounds.t+cue.r;cue.vy=Math.abs(cue.vy)*.82}if(cue.y>bounds.b-cue.r){cue.y=bounds.b-cue.r;cue.vy=-Math.abs(cue.vy)*.82}
     if(!linked){
       for(let i=0;i<balls.length;i++){const b=balls[i];if(!b.alive)continue;b.vx*=damping;b.vy*=damping;b.x+=b.vx*dt;b.y+=b.vy*dt;
